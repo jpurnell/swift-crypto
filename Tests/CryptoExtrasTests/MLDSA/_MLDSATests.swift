@@ -107,6 +107,46 @@ final class _MLDSATests: XCTestCase {
         XCTAssertFalse(key.publicKey.isValidSignature(signature.dropLast(), for: message, context: context))
     }
 
+    func testSeedWithPublicKeyConsistencyCheck() throws {
+        let key65 = try _MLDSA65.PrivateKey()
+        let same65 = try _MLDSA65.PrivateKey(seedRepresentation: key65.seedRepresentation, publicKey: key65.publicKey)
+        XCTAssertEqual(same65.publicKey.rawRepresentation, key65.publicKey.rawRepresentation)
+        let unchecked65 = try _MLDSA65.PrivateKey(seedRepresentation: key65.seedRepresentation, publicKey: nil)
+        XCTAssertEqual(unchecked65.publicKey.rawRepresentation, key65.publicKey.rawRepresentation)
+        // Pattern-matched: CryptoKitError's Equatable conformance needs macOS 14.4.
+        XCTAssertThrowsError(
+            try _MLDSA65.PrivateKey(
+                seedRepresentation: key65.seedRepresentation,
+                publicKey: try _MLDSA65.PrivateKey().publicKey
+            )
+        ) { error in
+            guard case .unwrapFailure? = error as? CryptoKitError else {
+                return XCTFail("expected CryptoKitError.unwrapFailure, got \(error)")
+            }
+        }
+
+        let key87 = try _MLDSA87.PrivateKey()
+        let same87 = try _MLDSA87.PrivateKey(seedRepresentation: key87.seedRepresentation, publicKey: key87.publicKey)
+        XCTAssertEqual(same87.publicKey.rawRepresentation, key87.publicKey.rawRepresentation)
+        XCTAssertThrowsError(
+            try _MLDSA87.PrivateKey(
+                seedRepresentation: key87.seedRepresentation,
+                publicKey: try _MLDSA87.PrivateKey().publicKey
+            )
+        ) { error in
+            guard case .unwrapFailure? = error as? CryptoKitError else {
+                return XCTFail("expected CryptoKitError.unwrapFailure, got \(error)")
+            }
+        }
+        // The size check still comes first.
+        XCTAssertThrowsError(try _MLDSA87.PrivateKey(seedRepresentation: Data(count: 31), publicKey: key87.publicKey)) {
+            error in
+            guard case .incorrectKeySize? = error as? CryptoKitError else {
+                return XCTFail("expected CryptoKitError.incorrectKeySize, got \(error)")
+            }
+        }
+    }
+
     func testMLDSA87SeedAndPublicKeyRoundTrip() throws {
         let key = try _MLDSA87.PrivateKey()
         let restored = try _MLDSA87.PrivateKey(seedRepresentation: key.seedRepresentation)

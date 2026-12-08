@@ -142,6 +142,56 @@ final class _MLKEMTests: XCTestCase {
         }
     }
 
+    func testSeedWithPublicKeyConsistencyCheck() throws {
+        guard #available(macOS 14.0, iOS 17.0, watchOS 10.0, tvOS 17.0, macCatalyst 17.0, visionOS 1.0, *) else {
+            throw XCTSkip("_MLKEM needs the KEM types: macOS 14+, iOS 17+, watchOS 10+, tvOS 17+")
+        }
+        let key768 = try _MLKEM768.PrivateKey()
+        let same768 = try _MLKEM768.PrivateKey(
+            seedRepresentation: key768.seedRepresentation,
+            publicKey: key768.publicKey
+        )
+        XCTAssertEqual(same768.publicKey.rawRepresentation, key768.publicKey.rawRepresentation)
+        let unchecked768 = try _MLKEM768.PrivateKey(seedRepresentation: key768.seedRepresentation, publicKey: nil)
+        XCTAssertEqual(unchecked768.publicKey.rawRepresentation, key768.publicKey.rawRepresentation)
+        // Pattern-matched: CryptoKitError's Equatable conformance needs macOS 14.4.
+        XCTAssertThrowsError(
+            try _MLKEM768.PrivateKey(
+                seedRepresentation: key768.seedRepresentation,
+                publicKey: try _MLKEM768.PrivateKey().publicKey
+            )
+        ) { error in
+            guard case .unwrapFailure? = error as? CryptoKitError else {
+                return XCTFail("expected CryptoKitError.unwrapFailure, got \(error)")
+            }
+        }
+
+        let key1024 = try _MLKEM1024.PrivateKey()
+        let same1024 = try _MLKEM1024.PrivateKey(
+            seedRepresentation: key1024.seedRepresentation,
+            publicKey: key1024.publicKey
+        )
+        XCTAssertEqual(same1024.publicKey.rawRepresentation, key1024.publicKey.rawRepresentation)
+        XCTAssertThrowsError(
+            try _MLKEM1024.PrivateKey(
+                seedRepresentation: key1024.seedRepresentation,
+                publicKey: try _MLKEM1024.PrivateKey().publicKey
+            )
+        ) { error in
+            guard case .unwrapFailure? = error as? CryptoKitError else {
+                return XCTFail("expected CryptoKitError.unwrapFailure, got \(error)")
+            }
+        }
+        // The size check still comes first.
+        XCTAssertThrowsError(
+            try _MLKEM1024.PrivateKey(seedRepresentation: Data(count: 32), publicKey: key1024.publicKey)
+        ) { error in
+            guard case .incorrectKeySize? = error as? CryptoKitError else {
+                return XCTFail("expected CryptoKitError.incorrectKeySize, got \(error)")
+            }
+        }
+    }
+
     // Wycheproof decapsulation vectors (FIPS 203 known answers, implicit-rejection cases, and
     // wrong-length seeds and ciphertexts). They start from the seed, so they need no fixed-entropy
     // encapsulation, which BoringSSL does not offer.

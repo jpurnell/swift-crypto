@@ -101,6 +101,26 @@ extension _MLKEM768 {
             }
         }
 
+        /// Rebuild a private key from its 64-byte seed, optionally checking it against a public key.
+        ///
+        /// This matches `MLKEM768.PrivateKey.init(seedRepresentation:publicKey:)`, except for
+        /// the error on a mismatch: `KEM.Errors` is not available on the earlier Apple platforms this
+        /// type is for.
+        ///
+        /// - Parameters:
+        ///   - seedRepresentation: The seed from which to derive the key.
+        ///   - publicKey: If given, the public key the seed is expected to produce.
+        ///
+        /// - Throws: `CryptoKitError.incorrectKeySize` if the seed is not 64 bytes long, and
+        ///   `CryptoKitError.unwrapFailure` if the derived public key differs from `publicKey`.
+        public init<D: DataProtocol>(seedRepresentation: D, publicKey: _MLKEM768.PublicKey?) throws {
+            try self.init(seedRepresentation: seedRepresentation)
+            // Both sides are public values, so this comparison need not be constant-time.
+            if let publicKey, publicKey.rawRepresentation != self.publicKey.rawRepresentation {
+                throw CryptoKitError.unwrapFailure
+            }
+        }
+
         /// The 64-byte seed from which this key was generated.
         public var seedRepresentation: Data {
             self.backing.seed
@@ -225,6 +245,26 @@ extension _MLKEM1024 {
         public init<D: DataProtocol>(seedRepresentation: D) throws {
             self.backing = try mappingWrapperErrors {
                 try BoringSSLMLKEM1024PrivateKey(seedRepresentation: seedRepresentation)
+            }
+        }
+
+        /// Rebuild a private key from its 64-byte seed, optionally checking it against a public key.
+        ///
+        /// This matches `MLKEM1024.PrivateKey.init(seedRepresentation:publicKey:)`, except for
+        /// the error on a mismatch: `KEM.Errors` is not available on the earlier Apple platforms this
+        /// type is for.
+        ///
+        /// - Parameters:
+        ///   - seedRepresentation: The seed from which to derive the key.
+        ///   - publicKey: If given, the public key the seed is expected to produce.
+        ///
+        /// - Throws: `CryptoKitError.incorrectKeySize` if the seed is not 64 bytes long, and
+        ///   `CryptoKitError.unwrapFailure` if the derived public key differs from `publicKey`.
+        public init<D: DataProtocol>(seedRepresentation: D, publicKey: _MLKEM1024.PublicKey?) throws {
+            try self.init(seedRepresentation: seedRepresentation)
+            // Both sides are public values, so this comparison need not be constant-time.
+            if let publicKey, publicKey.rawRepresentation != self.publicKey.rawRepresentation {
+                throw CryptoKitError.unwrapFailure
             }
         }
 

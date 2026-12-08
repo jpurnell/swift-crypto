@@ -57,6 +57,24 @@ extension _MLDSA65 {
             }
         }
 
+        /// Rebuild a private key from its 32-byte seed, optionally checking it against a public key.
+        ///
+        /// This matches `MLDSA65.PrivateKey.init(seedRepresentation:publicKey:)`.
+        ///
+        /// - Parameters:
+        ///   - seedRepresentation: The seed from which to derive the key.
+        ///   - publicKey: If given, the public key the seed is expected to produce.
+        ///
+        /// - Throws: `CryptoKitError.incorrectKeySize` if the seed is not 32 bytes long, and
+        ///   `CryptoKitError.unwrapFailure` if the derived public key differs from `publicKey`.
+        public init<D: DataProtocol>(seedRepresentation: D, publicKey: _MLDSA65.PublicKey?) throws {
+            try self.init(seedRepresentation: seedRepresentation)
+            // Both sides are public values, so this comparison need not be constant-time.
+            if let publicKey, publicKey.rawRepresentation != self.publicKey.rawRepresentation {
+                throw CryptoKitError.unwrapFailure
+            }
+        }
+
         /// The 32-byte seed from which this key was generated.
         public var seedRepresentation: Data {
             self.backing.seed
@@ -182,6 +200,24 @@ extension _MLDSA87 {
         public init<D: DataProtocol>(seedRepresentation: D) throws {
             self.backing = try mappingWrapperErrors {
                 try BoringSSLMLDSA87PrivateKey(seedRepresentation: seedRepresentation)
+            }
+        }
+
+        /// Rebuild a private key from its 32-byte seed, optionally checking it against a public key.
+        ///
+        /// This matches `MLDSA87.PrivateKey.init(seedRepresentation:publicKey:)`.
+        ///
+        /// - Parameters:
+        ///   - seedRepresentation: The seed from which to derive the key.
+        ///   - publicKey: If given, the public key the seed is expected to produce.
+        ///
+        /// - Throws: `CryptoKitError.incorrectKeySize` if the seed is not 32 bytes long, and
+        ///   `CryptoKitError.unwrapFailure` if the derived public key differs from `publicKey`.
+        public init<D: DataProtocol>(seedRepresentation: D, publicKey: _MLDSA87.PublicKey?) throws {
+            try self.init(seedRepresentation: seedRepresentation)
+            // Both sides are public values, so this comparison need not be constant-time.
+            if let publicKey, publicKey.rawRepresentation != self.publicKey.rawRepresentation {
+                throw CryptoKitError.unwrapFailure
             }
         }
 

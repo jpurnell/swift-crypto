@@ -15,6 +15,10 @@ Provides additional cryptographic APIs that are not available in CryptoKit (and 
 ### Public key cryptography
 
 - ``_RSA``
+- ``_MLDSA65``
+- ``_MLDSA87``
+- ``_MLKEM768``
+- ``_MLKEM1024``
 
 ### Key derivation functions
 

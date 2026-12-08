@@ -99,6 +99,7 @@ add_library(Crypto
   "Signatures/Signature.swift"
   "Util/ArraySpanHelpers.swift"
   "Util/Backports.swift"
+  "Util/BoringSSL/CryptoBoringWrapperError+CryptoKitError_boring.swift"
   "Util/BoringSSL/CryptoKitErrors_boring.swift"
   "Util/BoringSSL/InlineArray+withBytes_boring.swift"
   "Util/BoringSSL/Optional+withUnsafeBytes_boring.swift"

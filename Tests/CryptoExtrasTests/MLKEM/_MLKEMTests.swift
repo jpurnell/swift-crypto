@@ -127,6 +127,7 @@ final class _MLKEMTests: XCTestCase {
         }
     }
 
+    #if !canImport(Darwin) || canImport(CryptoKit, _version: 324.0.4)
     func testInteroperatesWithMLKEM() throws {
         guard #available(iOS 19.0, macOS 16.0, watchOS 12.0, tvOS 19.0, visionOS 3.0, *) else {
             throw XCTSkip("MLKEM is only available on iOS 19.0+, macOS 16.0+, watchOS 12.0+, tvOS 19.0+, visionOS 3.0+")
@@ -151,4 +152,5 @@ final class _MLKEMTests: XCTestCase {
         let sameSeed = try MLKEM1024.PrivateKey(seedRepresentation: ours1024.seedRepresentation, publicKey: nil)
         XCTAssertEqual(sameSeed.publicKey.rawRepresentation, ours1024.publicKey.rawRepresentation)
     }
+    #endif
 }

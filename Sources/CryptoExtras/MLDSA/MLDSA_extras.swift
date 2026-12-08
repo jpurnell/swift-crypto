@@ -36,6 +36,8 @@ public enum _MLDSA65: Sendable {}
 @available(macOS 10.15, iOS 13, watchOS 6, tvOS 13, macCatalyst 13, visionOS 1.0, *)
 extension _MLDSA65 {
     /// A ML-DSA-65 private key.
+    // @unchecked: the backing class is never mutated after init. Every later use passes `&key` to a
+    // BoringSSL parameter declared `const`, which Swift treats as a read, so concurrent use is safe.
     public struct PrivateKey: @unchecked Sendable {
         private let backing: BoringSSLMLDSA65PrivateKey
 
@@ -132,6 +134,7 @@ extension _MLDSA65 {
     }
 }
 
+#if !canImport(Darwin) || canImport(CryptoKit, _version: 324.0.4)
 @available(iOS 19.0, macOS 16.0, watchOS 12.0, tvOS 19.0, visionOS 3.0, *)
 extension _MLDSA65.PublicKey {
     /// Convert from `MLDSA65.PublicKey`.
@@ -147,6 +150,7 @@ extension MLDSA65.PublicKey {
         try self.init(rawRepresentation: key.rawRepresentation)
     }
 }
+#endif
 
 /// ML-DSA-87 (FIPS 204), backed by swift-crypto's BoringSSL on every platform.
 ///
@@ -160,6 +164,8 @@ public enum _MLDSA87: Sendable {}
 @available(macOS 10.15, iOS 13, watchOS 6, tvOS 13, macCatalyst 13, visionOS 1.0, *)
 extension _MLDSA87 {
     /// A ML-DSA-87 private key.
+    // @unchecked: the backing class is never mutated after init. Every later use passes `&key` to a
+    // BoringSSL parameter declared `const`, which Swift treats as a read, so concurrent use is safe.
     public struct PrivateKey: @unchecked Sendable {
         private let backing: BoringSSLMLDSA87PrivateKey
 
@@ -256,6 +262,7 @@ extension _MLDSA87 {
     }
 }
 
+#if !canImport(Darwin) || canImport(CryptoKit, _version: 324.0.4)
 @available(iOS 19.0, macOS 16.0, watchOS 12.0, tvOS 19.0, visionOS 3.0, *)
 extension _MLDSA87.PublicKey {
     /// Convert from `MLDSA87.PublicKey`.
@@ -271,15 +278,4 @@ extension MLDSA87.PublicKey {
         try self.init(rawRepresentation: key.rawRepresentation)
     }
 }
-
-/// Maps the shared BoringSSL wrapper's errors to `CryptoKitError`, as the rest of CryptoExtras does.
-@available(macOS 10.15, iOS 13, watchOS 6, tvOS 13, macCatalyst 13, visionOS 1.0, *)
-private func mappingWrapperErrors<T>(_ body: () throws -> T) throws -> T {
-    do {
-        return try body()
-    } catch CryptoBoringWrapperError.incorrectKeySize {
-        throw CryptoKitError.incorrectKeySize
-    } catch CryptoBoringWrapperError.underlyingCoreCryptoError(let errorCode) {
-        throw CryptoKitError.underlyingCoreCryptoError(error: errorCode)
-    }
-}
+#endif

@@ -77,6 +77,8 @@ extension _MLKEM${parameter_set} {
     }
 
     /// A ML-KEM-${parameter_set} private key.
+    // @unchecked: the backing class is never mutated after init. Every later use passes `&key` to a
+    // BoringSSL parameter declared `const`, which Swift treats as a read, so concurrent use is safe.
     public struct PrivateKey: KEMPrivateKey, @unchecked Sendable {
         private let backing: BoringSSLMLKEM${parameter_set}PrivateKey
 
@@ -135,6 +137,7 @@ extension _MLKEM${parameter_set} {
     }
 }
 
+#if !canImport(Darwin) || canImport(CryptoKit, _version: 324.0.4)
 @available(iOS 19.0, macOS 16.0, watchOS 12.0, tvOS 19.0, visionOS 3.0, *)
 extension _MLKEM${parameter_set}.PublicKey {
     /// Convert from `MLKEM${parameter_set}.PublicKey`.
@@ -150,18 +153,5 @@ extension MLKEM${parameter_set}.PublicKey {
         try self.init(rawRepresentation: key.rawRepresentation)
     }
 }
+#endif
 % end
-
-/// Maps the shared BoringSSL wrapper's errors to `CryptoKitError`, as the rest of CryptoExtras does.
-@available(macOS 10.15, iOS 13, watchOS 6, tvOS 13, macCatalyst 13, visionOS 1.0, *)
-private func mappingWrapperErrors<T>(_ body: () throws -> T) throws -> T {
-    do {
-        return try body()
-    } catch CryptoBoringWrapperError.incorrectKeySize {
-        throw CryptoKitError.incorrectKeySize
-    } catch CryptoBoringWrapperError.incorrectParameterSize {
-        throw CryptoKitError.incorrectParameterSize
-    } catch CryptoBoringWrapperError.underlyingCoreCryptoError(let errorCode) {
-        throw CryptoKitError.underlyingCoreCryptoError(error: errorCode)
-    }
-}

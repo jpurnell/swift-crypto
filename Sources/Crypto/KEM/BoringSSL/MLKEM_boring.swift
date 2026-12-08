@@ -243,19 +243,4 @@ enum MLKEM {
     static let sharedSecretByteCount = BoringSSLMLKEM.sharedSecretByteCount
 }
 
-/// Maps the shared BoringSSL wrapper's errors to the `CryptoKitError` values this file threw before
-/// the ML-KEM interop moved to `CryptoBoringWrapper`.
-@available(macOS 10.15, iOS 13, watchOS 6, tvOS 13, macCatalyst 13, visionOS 1.0, *)
-private func mappingWrapperErrors<T>(_ body: () throws -> T) throws -> T {
-    do {
-        return try body()
-    } catch CryptoBoringWrapperError.incorrectKeySize {
-        throw CryptoKitError.incorrectKeySize
-    } catch CryptoBoringWrapperError.incorrectParameterSize {
-        throw CryptoKitError.incorrectParameterSize
-    } catch CryptoBoringWrapperError.underlyingCoreCryptoError(let errorCode) {
-        throw CryptoKitError.underlyingCoreCryptoError(error: errorCode)
-    }
-}
-
 #endif  // canImport(CryptoKit)

@@ -24,6 +24,20 @@ import Foundation
 
 /// `_MLDSA65` / `_MLDSA87` run on every platform, so none of these tests skip on older Apple OSes.
 final class _MLDSATests: XCTestCase {
+    /// Wycheproof ML-DSA verify-file shape. Defined here rather than reusing `MLDSATests`' types,
+    /// which are compiled only against SDKs that have CryptoKit's ML-DSA.
+    struct WycheproofGroup: Codable {
+        let publicKey: String
+        let tests: [Case]
+
+        struct Case: Codable {
+            let msg, sig: String
+            let result: String
+            let flags: [String]
+            let ctx: String?
+        }
+    }
+
     private struct KeyGenVector: Decodable {
         let seed: String
         let pk: String
@@ -116,6 +130,7 @@ final class _MLDSATests: XCTestCase {
         }
     }
 
+    #if !canImport(Darwin) || canImport(CryptoKit, _version: 324.0.4)
     func testInteroperatesWithMLDSA87() throws {
         guard #available(iOS 19.0, macOS 16.0, watchOS 12.0, tvOS 19.0, visionOS 3.0, *) else {
             throw XCTSkip(
@@ -148,17 +163,18 @@ final class _MLDSATests: XCTestCase {
         let sameSeed = try MLDSA87.PrivateKey(seedRepresentation: ours.seedRepresentation, publicKey: nil)
         XCTAssertEqual(sameSeed.publicKey.rawRepresentation, ours.publicKey.rawRepresentation)
     }
+    #endif
 
     // Wycheproof verification vectors, the same files MLDSATests runs against MLDSA65/MLDSA87,
     // here with no OS-version gate.
     func testMLDSA65WycheproofVerifyFile() throws {
         var checked = 0
-        try wycheproofTest(jsonName: "mldsa_65_verify_test") { (testGroup: MLDSATests.WycheproofTestGroup) in
+        try wycheproofTest(jsonName: "mldsa_65_verify_test") { (testGroup: WycheproofGroup) in
             let publicKey: _MLDSA65.PublicKey
             do {
                 publicKey = try _MLDSA65.PublicKey(rawRepresentation: Data(hexString: testGroup.publicKey))
             } catch {
-                if testGroup.tests.contains(where: { $0.flags.contains(.incorrectPublicKeyLength) }) { return }
+                if testGroup.tests.contains(where: { $0.flags.contains("IncorrectPublicKeyLength") }) { return }
                 throw error
             }
             for test in testGroup.tests {
@@ -168,7 +184,7 @@ final class _MLDSATests: XCTestCase {
                 let valid =
                     context.map { publicKey.isValidSignature(signature, for: message, context: $0) }
                     ?? publicKey.isValidSignature(signature, for: message)
-                XCTAssertEqual(valid, test.result == .valid, "signature \(test.sig.prefix(24))")
+                XCTAssertEqual(valid, test.result == "valid", "signature \(test.sig.prefix(24))")
                 checked += 1
             }
         }
@@ -177,12 +193,12 @@ final class _MLDSATests: XCTestCase {
 
     func testMLDSA87WycheproofVerifyFile() throws {
         var checked = 0
-        try wycheproofTest(jsonName: "mldsa_87_verify_test") { (testGroup: MLDSATests.WycheproofTestGroup) in
+        try wycheproofTest(jsonName: "mldsa_87_verify_test") { (testGroup: WycheproofGroup) in
             let publicKey: _MLDSA87.PublicKey
             do {
                 publicKey = try _MLDSA87.PublicKey(rawRepresentation: Data(hexString: testGroup.publicKey))
             } catch {
-                if testGroup.tests.contains(where: { $0.flags.contains(.incorrectPublicKeyLength) }) { return }
+                if testGroup.tests.contains(where: { $0.flags.contains("IncorrectPublicKeyLength") }) { return }
                 throw error
             }
             for test in testGroup.tests {
@@ -192,10 +208,46 @@ final class _MLDSATests: XCTestCase {
                 let valid =
                     context.map { publicKey.isValidSignature(signature, for: message, context: $0) }
                     ?? publicKey.isValidSignature(signature, for: message)
-                XCTAssertEqual(valid, test.result == .valid, "signature \(test.sig.prefix(24))")
+                XCTAssertEqual(valid, test.result == "valid", "signature \(test.sig.prefix(24))")
                 checked += 1
             }
         }
         XCTAssertGreaterThan(checked, 0)
+    }
+
+    /// One key used from many threads at once: every signature must verify. Supports the
+    /// `@unchecked Sendable` reasoning (the key is only read after initialization).
+    func testConcurrentSigningAndVerifying() throws {
+        let key = try _MLDSA87.PrivateKey()
+        let publicKey = key.publicKey
+        let failures = Atomic(0)
+        DispatchQueue.concurrentPerform(iterations: 64) { i in
+            let message = Data("message \(i)".utf8)
+            let context = Data("ctx".utf8)
+            guard let signature = try? key.signature(for: message, context: context),
+                publicKey.isValidSignature(signature, for: message, context: context)
+            else {
+                failures.add(1)
+                return
+            }
+        }
+        XCTAssertEqual(failures.value, 0)
+    }
+}
+
+/// A minimal lock-protected counter for the concurrency test.
+private final class Atomic: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count: Int
+    init(_ value: Int) { self.count = value }
+    func add(_ n: Int) {
+        lock.lock()
+        count += n
+        lock.unlock()
+    }
+    var value: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return count
     }
 }

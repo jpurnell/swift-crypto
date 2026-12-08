@@ -73,6 +73,8 @@ extension _MLKEM768 {
     }
 
     /// A ML-KEM-768 private key.
+    // @unchecked: the backing class is never mutated after init. Every later use passes `&key` to a
+    // BoringSSL parameter declared `const`, which Swift treats as a read, so concurrent use is safe.
     public struct PrivateKey: KEMPrivateKey, @unchecked Sendable {
         private let backing: BoringSSLMLKEM768PrivateKey
 
@@ -131,6 +133,7 @@ extension _MLKEM768 {
     }
 }
 
+#if !canImport(Darwin) || canImport(CryptoKit, _version: 324.0.4)
 @available(iOS 19.0, macOS 16.0, watchOS 12.0, tvOS 19.0, visionOS 3.0, *)
 extension _MLKEM768.PublicKey {
     /// Convert from `MLKEM768.PublicKey`.
@@ -146,6 +149,7 @@ extension MLKEM768.PublicKey {
         try self.init(rawRepresentation: key.rawRepresentation)
     }
 }
+#endif
 
 /// ML-KEM-1024 (FIPS 203), backed by swift-crypto's BoringSSL on every platform.
 ///
@@ -196,6 +200,8 @@ extension _MLKEM1024 {
     }
 
     /// A ML-KEM-1024 private key.
+    // @unchecked: the backing class is never mutated after init. Every later use passes `&key` to a
+    // BoringSSL parameter declared `const`, which Swift treats as a read, so concurrent use is safe.
     public struct PrivateKey: KEMPrivateKey, @unchecked Sendable {
         private let backing: BoringSSLMLKEM1024PrivateKey
 
@@ -254,6 +260,7 @@ extension _MLKEM1024 {
     }
 }
 
+#if !canImport(Darwin) || canImport(CryptoKit, _version: 324.0.4)
 @available(iOS 19.0, macOS 16.0, watchOS 12.0, tvOS 19.0, visionOS 3.0, *)
 extension _MLKEM1024.PublicKey {
     /// Convert from `MLKEM1024.PublicKey`.
@@ -269,17 +276,4 @@ extension MLKEM1024.PublicKey {
         try self.init(rawRepresentation: key.rawRepresentation)
     }
 }
-
-/// Maps the shared BoringSSL wrapper's errors to `CryptoKitError`, as the rest of CryptoExtras does.
-@available(macOS 10.15, iOS 13, watchOS 6, tvOS 13, macCatalyst 13, visionOS 1.0, *)
-private func mappingWrapperErrors<T>(_ body: () throws -> T) throws -> T {
-    do {
-        return try body()
-    } catch CryptoBoringWrapperError.incorrectKeySize {
-        throw CryptoKitError.incorrectKeySize
-    } catch CryptoBoringWrapperError.incorrectParameterSize {
-        throw CryptoKitError.incorrectParameterSize
-    } catch CryptoBoringWrapperError.underlyingCoreCryptoError(let errorCode) {
-        throw CryptoKitError.underlyingCoreCryptoError(error: errorCode)
-    }
-}
+#endif

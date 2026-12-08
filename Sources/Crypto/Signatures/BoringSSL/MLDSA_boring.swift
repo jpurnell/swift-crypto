@@ -24,6 +24,7 @@
 #else
 @_implementationOnly import CCryptoBoringSSL
 #endif
+import CryptoBoringWrapper
 #if canImport(FoundationEssentials)
 import FoundationEssentials
 #else
@@ -34,11 +35,11 @@ import Foundation
 extension MLDSA65 {
     /// A ML-DSA-65 private key.
     struct InternalPrivateKey: @unchecked Sendable {
-        private var backing: Backing
+        private var backing: BoringSSLMLDSA65PrivateKey
 
         /// Initialize a ML-DSA-65 private key from a random seed.
         init() throws {
-            self.backing = try Backing()
+            self.backing = try mappingWrapperErrors { try BoringSSLMLDSA65PrivateKey() }
         }
 
         /// Initialize a ML-DSA-65 private key from a seed.
@@ -47,7 +48,9 @@ extension MLDSA65 {
         ///
         /// - Throws: `CryptoKitError.incorrectKeySize` if the seed is not 32 bytes long.
         init(seedRepresentation: some DataProtocol) throws {
-            self.backing = try Backing(seedRepresentation: seedRepresentation)
+            self.backing = try mappingWrapperErrors {
+                try BoringSSLMLDSA65PrivateKey(seedRepresentation: seedRepresentation)
+            }
         }
 
         /// The seed from which this private key was generated.
@@ -57,7 +60,7 @@ extension MLDSA65 {
 
         /// The public key associated with this private key.
         var publicKey: InternalPublicKey {
-            self.backing.publicKey
+            InternalPublicKey(backing: self.backing.publicKey)
         }
 
         /// Generate a signature for the given data.
@@ -67,7 +70,7 @@ extension MLDSA65 {
         /// - Returns: The signature of the message.
         func signature<D: DataProtocol>(for data: D) throws -> Data {
             let context: Data? = nil
-            return try self.backing.signature(for: data, context: context)
+            return try mappingWrapperErrors { try self.backing.signature(for: data, context: context) }
         }
 
         /// Generate a signature for the given data.
@@ -78,112 +81,11 @@ extension MLDSA65 {
         ///
         /// - Returns: The signature of the message.
         func signature<D: DataProtocol, C: DataProtocol>(for data: D, context: C) throws -> Data {
-            try self.backing.signature(for: data, context: context)
+            try mappingWrapperErrors { try self.backing.signature(for: data, context: context) }
         }
 
         /// The size of the private key in bytes.
-        static let byteCount = Backing.byteCount
-
-        fileprivate final class Backing {
-            fileprivate var key: MLDSA65_private_key
-            var seed: Data
-
-            /// Initialize a ML-DSA-65 private key from a random seed.
-            init() throws {
-                // We have to initialize all members before `self` is captured by the closure
-                self.key = .init()
-                self.seed = Data()
-
-                self.seed = try withUnsafeTemporaryAllocation(
-                    of: UInt8.self,
-                    capacity: MLDSA.seedByteCount
-                ) { seedPtr in
-                    try withUnsafeTemporaryAllocation(
-                        of: UInt8.self,
-                        capacity: MLDSA65.InternalPublicKey.Backing.byteCount
-                    ) { publicKeyPtr in
-                        guard
-                            CCryptoBoringSSL_MLDSA65_generate_key(
-                                publicKeyPtr.baseAddress,
-                                seedPtr.baseAddress,
-                                &self.key
-                            ) == 1
-                        else {
-                            throw CryptoKitError.internalBoringSSLError()
-                        }
-
-                        return Data(bytes: seedPtr.baseAddress!, count: MLDSA.seedByteCount)
-                    }
-                }
-            }
-
-            /// Initialize a ML-DSA-65 private key from a seed.
-            ///
-            /// - Parameter seedRepresentation: The seed to use to generate the private key.
-            ///
-            /// - Throws: `CryptoKitError.incorrectKeySize` if the seed is not 32 bytes long.
-            init(seedRepresentation: some DataProtocol) throws {
-                guard seedRepresentation.count == MLDSA.seedByteCount else {
-                    throw CryptoKitError.incorrectKeySize
-                }
-
-                self.key = .init()
-                self.seed = Data(seedRepresentation)
-
-                guard
-                    self.seed.withUnsafeBytes({ seedPtr in
-                        CCryptoBoringSSL_MLDSA65_private_key_from_seed(
-                            &self.key,
-                            seedPtr.baseAddress,
-                            MLDSA.seedByteCount
-                        )
-                    }) == 1
-                else {
-                    throw CryptoKitError.internalBoringSSLError()
-                }
-            }
-
-            /// The public key associated with this private key.
-            var publicKey: InternalPublicKey {
-                InternalPublicKey(privateKeyBacking: self)
-            }
-
-            /// Generate a signature for the given data.
-            ///
-            /// - Parameters:
-            ///   - data: The message to sign.
-            ///   - context: The context to use for the signature.
-            ///
-            /// - Returns: The signature of the message.
-            func signature<D: DataProtocol, C: DataProtocol>(for data: D, context: C?) throws -> Data {
-                var signature = Data(repeating: 0, count: MLDSA65.signatureByteCount)
-
-                let rc: CInt = signature.withUnsafeMutableBytes { signaturePtr in
-                    let bytes: ContiguousBytes = data.regions.count == 1 ? data.regions.first! : Array(data)
-                    return bytes.withUnsafeBytes { dataPtr in
-                        context.withUnsafeBytes { contextPtr in
-                            CCryptoBoringSSL_MLDSA65_sign(
-                                signaturePtr.baseAddress,
-                                &self.key,
-                                dataPtr.baseAddress,
-                                dataPtr.count,
-                                contextPtr.baseAddress,
-                                contextPtr.count
-                            )
-                        }
-                    }
-                }
-
-                guard rc == 1 else {
-                    throw CryptoKitError.internalBoringSSLError()
-                }
-
-                return signature
-            }
-
-            /// The size of the private key in bytes.
-            static let byteCount = Int(MLDSA65_PRIVATE_KEY_BYTES)
-        }
+        static let byteCount = BoringSSLMLDSA65PrivateKey.byteCount
     }
 }
 
@@ -191,10 +93,10 @@ extension MLDSA65 {
 extension MLDSA65 {
     /// A ML-DSA-65 public key.
     struct InternalPublicKey: @unchecked Sendable {
-        private var backing: Backing
+        private var backing: BoringSSLMLDSA65PublicKey
 
-        fileprivate init(privateKeyBacking: InternalPrivateKey.Backing) {
-            self.backing = Backing(privateKeyBacking: privateKeyBacking)
+        fileprivate init(backing: BoringSSLMLDSA65PublicKey) {
+            self.backing = backing
         }
 
         /// Initialize a ML-DSA-65 public key from a raw representation.
@@ -203,7 +105,9 @@ extension MLDSA65 {
         ///
         /// - Throws: `CryptoKitError.incorrectKeySize` if the raw representation is not the correct size.
         init(rawRepresentation: some DataProtocol) throws {
-            self.backing = try Backing(rawRepresentation: rawRepresentation)
+            self.backing = try mappingWrapperErrors {
+                try BoringSSLMLDSA65PublicKey(rawRepresentation: rawRepresentation)
+            }
         }
 
         /// The raw binary representation of the public key.
@@ -240,107 +144,19 @@ extension MLDSA65 {
         }
 
         /// The size of the public key in bytes.
-        static let byteCount = Backing.byteCount
-
-        fileprivate final class Backing {
-            private var key: MLDSA65_public_key
-
-            init(privateKeyBacking: InternalPrivateKey.Backing) {
-                self.key = .init()
-                CCryptoBoringSSL_MLDSA65_public_from_private(&self.key, &privateKeyBacking.key)
-            }
-
-            /// Initialize a ML-DSA-65 public key from a raw representation.
-            ///
-            /// - Parameter rawRepresentation: The public key bytes.
-            ///
-            /// - Throws: `CryptoKitError.incorrectKeySize` if the raw representation is not the correct size.
-            init(rawRepresentation: some DataProtocol) throws {
-                guard rawRepresentation.count == MLDSA65.InternalPublicKey.Backing.byteCount else {
-                    throw CryptoKitError.incorrectKeySize
-                }
-
-                self.key = .init()
-
-                let bytes: ContiguousBytes =
-                    rawRepresentation.regions.count == 1
-                    ? rawRepresentation.regions.first!
-                    : Array(rawRepresentation)
-                try bytes.withUnsafeBytes { rawBuffer in
-                    try rawBuffer.withMemoryRebound(to: UInt8.self) { buffer in
-                        var cbs = CBS(data: buffer.baseAddress, len: buffer.count)
-                        guard CCryptoBoringSSL_MLDSA65_parse_public_key(&self.key, &cbs) == 1 else {
-                            throw CryptoKitError.internalBoringSSLError()
-                        }
-                    }
-                }
-            }
-
-            /// The raw binary representation of the public key.
-            var rawRepresentation: Data {
-                var cbb = CBB()
-                // The following BoringSSL functions can only fail on allocation failure, which we define as impossible.
-                CCryptoBoringSSL_CBB_init(&cbb, MLDSA65.InternalPublicKey.Backing.byteCount)
-                defer { CCryptoBoringSSL_CBB_cleanup(&cbb) }
-                CCryptoBoringSSL_MLDSA65_marshal_public_key(&cbb, &self.key)
-                return Data(bytes: CCryptoBoringSSL_CBB_data(&cbb), count: CCryptoBoringSSL_CBB_len(&cbb))
-            }
-
-            /// Verify a signature for the given data.
-            ///
-            /// - Parameters:
-            ///   - signature: The signature to verify.
-            ///   - data: The message to verify the signature against.
-            ///   - context: The context to use for the signature verification.
-            ///
-            /// - Returns: `true` if the signature is valid, `false` otherwise.
-            func isValidSignature<S: DataProtocol, D: DataProtocol, C: DataProtocol>(
-                _ signature: S,
-                for data: D,
-                context: C?
-            ) -> Bool {
-                let signatureBytes: ContiguousBytes =
-                    signature.regions.count == 1 ? signature.regions.first! : Array(signature)
-                return signatureBytes.withUnsafeBytes { signaturePtr in
-                    let dataBytes: ContiguousBytes = data.regions.count == 1 ? data.regions.first! : Array(data)
-                    let rc: CInt = dataBytes.withUnsafeBytes { dataPtr in
-                        context.withUnsafeBytes { contextPtr in
-                            CCryptoBoringSSL_MLDSA65_verify(
-                                &self.key,
-                                signaturePtr.baseAddress,
-                                signaturePtr.count,
-                                dataPtr.baseAddress,
-                                dataPtr.count,
-                                contextPtr.baseAddress,
-                                contextPtr.count
-                            )
-                        }
-                    }
-                    return rc == 1
-                }
-            }
-
-            /// The size of the public key in bytes.
-            static let byteCount = Int(MLDSA65_PUBLIC_KEY_BYTES)
-        }
+        static let byteCount = BoringSSLMLDSA65PublicKey.byteCount
     }
-}
-
-@available(macOS 10.15, iOS 13, watchOS 6, tvOS 13, macCatalyst 13, visionOS 1.0, *)
-extension MLDSA65 {
-    /// The size of the signature in bytes.
-    private static let signatureByteCount = Int(MLDSA65_SIGNATURE_BYTES)
 }
 
 @available(macOS 10.15, iOS 13, watchOS 6, tvOS 13, macCatalyst 13, visionOS 1.0, *)
 extension MLDSA87 {
     /// A ML-DSA-87 private key.
     struct InternalPrivateKey: @unchecked Sendable {
-        private var backing: Backing
+        private var backing: BoringSSLMLDSA87PrivateKey
 
         /// Initialize a ML-DSA-87 private key from a random seed.
         init() throws {
-            self.backing = try Backing()
+            self.backing = try mappingWrapperErrors { try BoringSSLMLDSA87PrivateKey() }
         }
 
         /// Initialize a ML-DSA-87 private key from a seed.
@@ -349,7 +165,9 @@ extension MLDSA87 {
         ///
         /// - Throws: `CryptoKitError.incorrectKeySize` if the seed is not 32 bytes long.
         init(seedRepresentation: some DataProtocol) throws {
-            self.backing = try Backing(seedRepresentation: seedRepresentation)
+            self.backing = try mappingWrapperErrors {
+                try BoringSSLMLDSA87PrivateKey(seedRepresentation: seedRepresentation)
+            }
         }
 
         /// The seed from which this private key was generated.
@@ -359,7 +177,7 @@ extension MLDSA87 {
 
         /// The public key associated with this private key.
         var publicKey: InternalPublicKey {
-            self.backing.publicKey
+            InternalPublicKey(backing: self.backing.publicKey)
         }
 
         /// Generate a signature for the given data.
@@ -369,7 +187,7 @@ extension MLDSA87 {
         /// - Returns: The signature of the message.
         func signature<D: DataProtocol>(for data: D) throws -> Data {
             let context: Data? = nil
-            return try self.backing.signature(for: data, context: context)
+            return try mappingWrapperErrors { try self.backing.signature(for: data, context: context) }
         }
 
         /// Generate a signature for the given data.
@@ -380,112 +198,11 @@ extension MLDSA87 {
         ///
         /// - Returns: The signature of the message.
         func signature<D: DataProtocol, C: DataProtocol>(for data: D, context: C) throws -> Data {
-            try self.backing.signature(for: data, context: context)
+            try mappingWrapperErrors { try self.backing.signature(for: data, context: context) }
         }
 
         /// The size of the private key in bytes.
-        static let byteCount = Backing.byteCount
-
-        fileprivate final class Backing {
-            fileprivate var key: MLDSA87_private_key
-            var seed: Data
-
-            /// Initialize a ML-DSA-87 private key from a random seed.
-            init() throws {
-                // We have to initialize all members before `self` is captured by the closure
-                self.key = .init()
-                self.seed = Data()
-
-                self.seed = try withUnsafeTemporaryAllocation(
-                    of: UInt8.self,
-                    capacity: MLDSA.seedByteCount
-                ) { seedPtr in
-                    try withUnsafeTemporaryAllocation(
-                        of: UInt8.self,
-                        capacity: MLDSA87.InternalPublicKey.Backing.byteCount
-                    ) { publicKeyPtr in
-                        guard
-                            CCryptoBoringSSL_MLDSA87_generate_key(
-                                publicKeyPtr.baseAddress,
-                                seedPtr.baseAddress,
-                                &self.key
-                            ) == 1
-                        else {
-                            throw CryptoKitError.internalBoringSSLError()
-                        }
-
-                        return Data(bytes: seedPtr.baseAddress!, count: MLDSA.seedByteCount)
-                    }
-                }
-            }
-
-            /// Initialize a ML-DSA-87 private key from a seed.
-            ///
-            /// - Parameter seedRepresentation: The seed to use to generate the private key.
-            ///
-            /// - Throws: `CryptoKitError.incorrectKeySize` if the seed is not 32 bytes long.
-            init(seedRepresentation: some DataProtocol) throws {
-                guard seedRepresentation.count == MLDSA.seedByteCount else {
-                    throw CryptoKitError.incorrectKeySize
-                }
-
-                self.key = .init()
-                self.seed = Data(seedRepresentation)
-
-                guard
-                    self.seed.withUnsafeBytes({ seedPtr in
-                        CCryptoBoringSSL_MLDSA87_private_key_from_seed(
-                            &self.key,
-                            seedPtr.baseAddress,
-                            MLDSA.seedByteCount
-                        )
-                    }) == 1
-                else {
-                    throw CryptoKitError.internalBoringSSLError()
-                }
-            }
-
-            /// The public key associated with this private key.
-            var publicKey: InternalPublicKey {
-                InternalPublicKey(privateKeyBacking: self)
-            }
-
-            /// Generate a signature for the given data.
-            ///
-            /// - Parameters:
-            ///   - data: The message to sign.
-            ///   - context: The context to use for the signature.
-            ///
-            /// - Returns: The signature of the message.
-            func signature<D: DataProtocol, C: DataProtocol>(for data: D, context: C?) throws -> Data {
-                var signature = Data(repeating: 0, count: MLDSA87.signatureByteCount)
-
-                let rc: CInt = signature.withUnsafeMutableBytes { signaturePtr in
-                    let bytes: ContiguousBytes = data.regions.count == 1 ? data.regions.first! : Array(data)
-                    return bytes.withUnsafeBytes { dataPtr in
-                        context.withUnsafeBytes { contextPtr in
-                            CCryptoBoringSSL_MLDSA87_sign(
-                                signaturePtr.baseAddress,
-                                &self.key,
-                                dataPtr.baseAddress,
-                                dataPtr.count,
-                                contextPtr.baseAddress,
-                                contextPtr.count
-                            )
-                        }
-                    }
-                }
-
-                guard rc == 1 else {
-                    throw CryptoKitError.internalBoringSSLError()
-                }
-
-                return signature
-            }
-
-            /// The size of the private key in bytes.
-            static let byteCount = Int(MLDSA87_PRIVATE_KEY_BYTES)
-        }
+        static let byteCount = BoringSSLMLDSA87PrivateKey.byteCount
     }
 }
 
@@ -493,10 +210,10 @@ extension MLDSA87 {
 extension MLDSA87 {
     /// A ML-DSA-87 public key.
     struct InternalPublicKey: @unchecked Sendable {
-        private var backing: Backing
+        private var backing: BoringSSLMLDSA87PublicKey
 
-        fileprivate init(privateKeyBacking: InternalPrivateKey.Backing) {
-            self.backing = Backing(privateKeyBacking: privateKeyBacking)
+        fileprivate init(backing: BoringSSLMLDSA87PublicKey) {
+            self.backing = backing
         }
 
         /// Initialize a ML-DSA-87 public key from a raw representation.
@@ -505,7 +222,9 @@ extension MLDSA87 {
         ///
         /// - Throws: `CryptoKitError.incorrectKeySize` if the raw representation is not the correct size.
         init(rawRepresentation: some DataProtocol) throws {
-            self.backing = try Backing(rawRepresentation: rawRepresentation)
+            self.backing = try mappingWrapperErrors {
+                try BoringSSLMLDSA87PublicKey(rawRepresentation: rawRepresentation)
+            }
         }
 
         /// The raw binary representation of the public key.
@@ -542,101 +261,26 @@ extension MLDSA87 {
         }
 
         /// The size of the public key in bytes.
-        static let byteCount = Backing.byteCount
-
-        fileprivate final class Backing {
-            private var key: MLDSA87_public_key
-
-            init(privateKeyBacking: InternalPrivateKey.Backing) {
-                self.key = .init()
-                CCryptoBoringSSL_MLDSA87_public_from_private(&self.key, &privateKeyBacking.key)
-            }
-
-            /// Initialize a ML-DSA-87 public key from a raw representation.
-            ///
-            /// - Parameter rawRepresentation: The public key bytes.
-            ///
-            /// - Throws: `CryptoKitError.incorrectKeySize` if the raw representation is not the correct size.
-            init(rawRepresentation: some DataProtocol) throws {
-                guard rawRepresentation.count == MLDSA87.InternalPublicKey.Backing.byteCount else {
-                    throw CryptoKitError.incorrectKeySize
-                }
-
-                self.key = .init()
-
-                let bytes: ContiguousBytes =
-                    rawRepresentation.regions.count == 1
-                    ? rawRepresentation.regions.first!
-                    : Array(rawRepresentation)
-                try bytes.withUnsafeBytes { rawBuffer in
-                    try rawBuffer.withMemoryRebound(to: UInt8.self) { buffer in
-                        var cbs = CBS(data: buffer.baseAddress, len: buffer.count)
-                        guard CCryptoBoringSSL_MLDSA87_parse_public_key(&self.key, &cbs) == 1 else {
-                            throw CryptoKitError.internalBoringSSLError()
-                        }
-                    }
-                }
-            }
-
-            /// The raw binary representation of the public key.
-            var rawRepresentation: Data {
-                var cbb = CBB()
-                // The following BoringSSL functions can only fail on allocation failure, which we define as impossible.
-                CCryptoBoringSSL_CBB_init(&cbb, MLDSA87.InternalPublicKey.Backing.byteCount)
-                defer { CCryptoBoringSSL_CBB_cleanup(&cbb) }
-                CCryptoBoringSSL_MLDSA87_marshal_public_key(&cbb, &self.key)
-                return Data(bytes: CCryptoBoringSSL_CBB_data(&cbb), count: CCryptoBoringSSL_CBB_len(&cbb))
-            }
-
-            /// Verify a signature for the given data.
-            ///
-            /// - Parameters:
-            ///   - signature: The signature to verify.
-            ///   - data: The message to verify the signature against.
-            ///   - context: The context to use for the signature verification.
-            ///
-            /// - Returns: `true` if the signature is valid, `false` otherwise.
-            func isValidSignature<S: DataProtocol, D: DataProtocol, C: DataProtocol>(
-                _ signature: S,
-                for data: D,
-                context: C?
-            ) -> Bool {
-                let signatureBytes: ContiguousBytes =
-                    signature.regions.count == 1 ? signature.regions.first! : Array(signature)
-                return signatureBytes.withUnsafeBytes { signaturePtr in
-                    let dataBytes: ContiguousBytes = data.regions.count == 1 ? data.regions.first! : Array(data)
-                    let rc: CInt = dataBytes.withUnsafeBytes { dataPtr in
-                        context.withUnsafeBytes { contextPtr in
-                            CCryptoBoringSSL_MLDSA87_verify(
-                                &self.key,
-                                signaturePtr.baseAddress,
-                                signaturePtr.count,
-                                dataPtr.baseAddress,
-                                dataPtr.count,
-                                contextPtr.baseAddress,
-                                contextPtr.count
-                            )
-                        }
-                    }
-                    return rc == 1
-                }
-            }
-
-            /// The size of the public key in bytes.
-            static let byteCount = Int(MLDSA87_PUBLIC_KEY_BYTES)
-        }
+        static let byteCount = BoringSSLMLDSA87PublicKey.byteCount
     }
-}
-
-@available(macOS 10.15, iOS 13, watchOS 6, tvOS 13, macCatalyst 13, visionOS 1.0, *)
-extension MLDSA87 {
-    /// The size of the signature in bytes.
-    private static let signatureByteCount = Int(MLDSA87_SIGNATURE_BYTES)
 }
 
 enum MLDSA {
     /// The size of the seed in bytes.
-    static let seedByteCount = 32
+    static let seedByteCount = BoringSSLMLDSA.seedByteCount
+}
+
+/// Maps the shared BoringSSL wrapper's errors to the `CryptoKitError` values this file threw before
+/// the ML-DSA interop moved to `CryptoBoringWrapper`.
+@available(macOS 10.15, iOS 13, watchOS 6, tvOS 13, macCatalyst 13, visionOS 1.0, *)
+private func mappingWrapperErrors<T>(_ body: () throws -> T) throws -> T {
+    do {
+        return try body()
+    } catch CryptoBoringWrapperError.incorrectKeySize {
+        throw CryptoKitError.incorrectKeySize
+    } catch CryptoBoringWrapperError.underlyingCoreCryptoError(let errorCode) {
+        throw CryptoKitError.underlyingCoreCryptoError(error: errorCode)
+    }
 }
 
 #endif  // canImport(CryptoKit)

@@ -49,6 +49,7 @@ add_library(CryptoExtras
   "ECToolbox/ECToolbox.swift"
   "H2G/HashToField.swift"
   "Key Derivation/KDF.swift"
+  "MLDSA/MLDSA_extras.swift"
   "Key Derivation/PBKDF2/BoringSSL/PBKDF2_boring.swift"
   "Key Derivation/PBKDF2/BoringSSL/PBKDF2_commoncrypto.swift"
   "Key Derivation/PBKDF2/PBKDF2.swift"

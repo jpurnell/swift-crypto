@@ -1,0 +1,285 @@
+//===----------------------------------------------------------------------===//
+//
+// This source file is part of the SwiftCrypto open source project
+//
+// Copyright (c) 2026 Apple Inc. and the SwiftCrypto project authors
+// Licensed under Apache License v2.0
+//
+// See LICENSE.txt for license information
+// See CONTRIBUTORS.txt for the list of SwiftCrypto project authors
+//
+// SPDX-License-Identifier: Apache-2.0
+//
+//===----------------------------------------------------------------------===//
+
+// MARK: - Generated file, do NOT edit
+// any edits of this file WILL be overwritten and thus discarded
+// see section `gyb` in `README` for details.
+
+import Crypto
+import CryptoBoringWrapper
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
+import Foundation
+#endif
+
+/// ML-DSA-65 (FIPS 204), backed by swift-crypto's BoringSSL on every platform.
+///
+/// On platforms where `MLDSA65` is available (Linux, and Apple platforms from
+/// macOS 26 / iOS 26), prefer `MLDSA65`. This type exists so that earlier Apple
+/// deployment targets can use the same algorithm without their own BoringSSL interop.
+/// Keys and signatures are interchangeable with `MLDSA65`.
+@available(macOS 10.15, iOS 13, watchOS 6, tvOS 13, macCatalyst 13, visionOS 1.0, *)
+public enum _MLDSA65: Sendable {}
+
+@available(macOS 10.15, iOS 13, watchOS 6, tvOS 13, macCatalyst 13, visionOS 1.0, *)
+extension _MLDSA65 {
+    /// A ML-DSA-65 private key.
+    public struct PrivateKey: @unchecked Sendable {
+        private let backing: BoringSSLMLDSA65PrivateKey
+
+        /// Generate a new random private key.
+        public init() throws {
+            self.backing = try mappingWrapperErrors { try BoringSSLMLDSA65PrivateKey() }
+        }
+
+        /// Rebuild a private key from its 32-byte seed.
+        ///
+        /// - Parameter seedRepresentation: The seed from which to derive the key.
+        ///
+        /// - Throws: `CryptoKitError.incorrectKeySize` if the seed is not 32 bytes long.
+        public init<D: DataProtocol>(seedRepresentation: D) throws {
+            self.backing = try mappingWrapperErrors {
+                try BoringSSLMLDSA65PrivateKey(seedRepresentation: seedRepresentation)
+            }
+        }
+
+        /// The 32-byte seed from which this key was generated.
+        public var seedRepresentation: Data {
+            self.backing.seed
+        }
+
+        /// The public key associated with this private key.
+        public var publicKey: PublicKey {
+            PublicKey(backing: self.backing.publicKey)
+        }
+
+        /// Generate a signature for the given data.
+        ///
+        /// - Parameter data: The message to sign.
+        ///
+        /// - Returns: The signature of the message.
+        public func signature<D: DataProtocol>(for data: D) throws -> Data {
+            let context: Data? = nil
+            return try mappingWrapperErrors { try self.backing.signature(for: data, context: context) }
+        }
+
+        /// Generate a signature for the given data, bound to a context.
+        ///
+        /// - Parameters:
+        ///   - data: The message to sign.
+        ///   - context: The context, at most 255 bytes. Verification must present the same bytes.
+        ///
+        /// - Returns: The signature of the message.
+        public func signature<D: DataProtocol, C: DataProtocol>(for data: D, context: C) throws -> Data {
+            try mappingWrapperErrors { try self.backing.signature(for: data, context: context) }
+        }
+    }
+
+    /// A ML-DSA-65 public key.
+    public struct PublicKey: @unchecked Sendable {
+        private let backing: BoringSSLMLDSA65PublicKey
+
+        fileprivate init(backing: BoringSSLMLDSA65PublicKey) {
+            self.backing = backing
+        }
+
+        /// Parse a public key from its standard encoding.
+        ///
+        /// - Parameter rawRepresentation: The encoded public key.
+        ///
+        /// - Throws: `CryptoKitError.incorrectKeySize` if the encoding is the wrong size.
+        public init<D: DataProtocol>(rawRepresentation: D) throws {
+            self.backing = try mappingWrapperErrors {
+                try BoringSSLMLDSA65PublicKey(rawRepresentation: rawRepresentation)
+            }
+        }
+
+        /// The standard encoding of the public key.
+        public var rawRepresentation: Data {
+            self.backing.rawRepresentation
+        }
+
+        /// Verify a signature for the given data.
+        ///
+        /// - Returns: `true` if the signature is valid, `false` otherwise.
+        public func isValidSignature<S: DataProtocol, D: DataProtocol>(_ signature: S, for data: D) -> Bool {
+            let context: Data? = nil
+            return self.backing.isValidSignature(signature, for: data, context: context)
+        }
+
+        /// Verify a signature for the given data under a context.
+        ///
+        /// - Returns: `true` if the signature is valid, `false` otherwise.
+        public func isValidSignature<S: DataProtocol, D: DataProtocol, C: DataProtocol>(
+            _ signature: S,
+            for data: D,
+            context: C
+        ) -> Bool {
+            self.backing.isValidSignature(signature, for: data, context: context)
+        }
+    }
+}
+
+@available(iOS 19.0, macOS 16.0, watchOS 12.0, tvOS 19.0, visionOS 3.0, *)
+extension _MLDSA65.PublicKey {
+    /// Convert from `MLDSA65.PublicKey`.
+    public init(_ key: MLDSA65.PublicKey) throws {
+        try self.init(rawRepresentation: key.rawRepresentation)
+    }
+}
+
+@available(iOS 19.0, macOS 16.0, watchOS 12.0, tvOS 19.0, visionOS 3.0, *)
+extension MLDSA65.PublicKey {
+    /// Convert from `_MLDSA65.PublicKey`.
+    public init(_ key: _MLDSA65.PublicKey) throws {
+        try self.init(rawRepresentation: key.rawRepresentation)
+    }
+}
+
+/// ML-DSA-87 (FIPS 204), backed by swift-crypto's BoringSSL on every platform.
+///
+/// On platforms where `MLDSA87` is available (Linux, and Apple platforms from
+/// macOS 26 / iOS 26), prefer `MLDSA87`. This type exists so that earlier Apple
+/// deployment targets can use the same algorithm without their own BoringSSL interop.
+/// Keys and signatures are interchangeable with `MLDSA87`.
+@available(macOS 10.15, iOS 13, watchOS 6, tvOS 13, macCatalyst 13, visionOS 1.0, *)
+public enum _MLDSA87: Sendable {}
+
+@available(macOS 10.15, iOS 13, watchOS 6, tvOS 13, macCatalyst 13, visionOS 1.0, *)
+extension _MLDSA87 {
+    /// A ML-DSA-87 private key.
+    public struct PrivateKey: @unchecked Sendable {
+        private let backing: BoringSSLMLDSA87PrivateKey
+
+        /// Generate a new random private key.
+        public init() throws {
+            self.backing = try mappingWrapperErrors { try BoringSSLMLDSA87PrivateKey() }
+        }
+
+        /// Rebuild a private key from its 32-byte seed.
+        ///
+        /// - Parameter seedRepresentation: The seed from which to derive the key.
+        ///
+        /// - Throws: `CryptoKitError.incorrectKeySize` if the seed is not 32 bytes long.
+        public init<D: DataProtocol>(seedRepresentation: D) throws {
+            self.backing = try mappingWrapperErrors {
+                try BoringSSLMLDSA87PrivateKey(seedRepresentation: seedRepresentation)
+            }
+        }
+
+        /// The 32-byte seed from which this key was generated.
+        public var seedRepresentation: Data {
+            self.backing.seed
+        }
+
+        /// The public key associated with this private key.
+        public var publicKey: PublicKey {
+            PublicKey(backing: self.backing.publicKey)
+        }
+
+        /// Generate a signature for the given data.
+        ///
+        /// - Parameter data: The message to sign.
+        ///
+        /// - Returns: The signature of the message.
+        public func signature<D: DataProtocol>(for data: D) throws -> Data {
+            let context: Data? = nil
+            return try mappingWrapperErrors { try self.backing.signature(for: data, context: context) }
+        }
+
+        /// Generate a signature for the given data, bound to a context.
+        ///
+        /// - Parameters:
+        ///   - data: The message to sign.
+        ///   - context: The context, at most 255 bytes. Verification must present the same bytes.
+        ///
+        /// - Returns: The signature of the message.
+        public func signature<D: DataProtocol, C: DataProtocol>(for data: D, context: C) throws -> Data {
+            try mappingWrapperErrors { try self.backing.signature(for: data, context: context) }
+        }
+    }
+
+    /// A ML-DSA-87 public key.
+    public struct PublicKey: @unchecked Sendable {
+        private let backing: BoringSSLMLDSA87PublicKey
+
+        fileprivate init(backing: BoringSSLMLDSA87PublicKey) {
+            self.backing = backing
+        }
+
+        /// Parse a public key from its standard encoding.
+        ///
+        /// - Parameter rawRepresentation: The encoded public key.
+        ///
+        /// - Throws: `CryptoKitError.incorrectKeySize` if the encoding is the wrong size.
+        public init<D: DataProtocol>(rawRepresentation: D) throws {
+            self.backing = try mappingWrapperErrors {
+                try BoringSSLMLDSA87PublicKey(rawRepresentation: rawRepresentation)
+            }
+        }
+
+        /// The standard encoding of the public key.
+        public var rawRepresentation: Data {
+            self.backing.rawRepresentation
+        }
+
+        /// Verify a signature for the given data.
+        ///
+        /// - Returns: `true` if the signature is valid, `false` otherwise.
+        public func isValidSignature<S: DataProtocol, D: DataProtocol>(_ signature: S, for data: D) -> Bool {
+            let context: Data? = nil
+            return self.backing.isValidSignature(signature, for: data, context: context)
+        }
+
+        /// Verify a signature for the given data under a context.
+        ///
+        /// - Returns: `true` if the signature is valid, `false` otherwise.
+        public func isValidSignature<S: DataProtocol, D: DataProtocol, C: DataProtocol>(
+            _ signature: S,
+            for data: D,
+            context: C
+        ) -> Bool {
+            self.backing.isValidSignature(signature, for: data, context: context)
+        }
+    }
+}
+
+@available(iOS 19.0, macOS 16.0, watchOS 12.0, tvOS 19.0, visionOS 3.0, *)
+extension _MLDSA87.PublicKey {
+    /// Convert from `MLDSA87.PublicKey`.
+    public init(_ key: MLDSA87.PublicKey) throws {
+        try self.init(rawRepresentation: key.rawRepresentation)
+    }
+}
+
+@available(iOS 19.0, macOS 16.0, watchOS 12.0, tvOS 19.0, visionOS 3.0, *)
+extension MLDSA87.PublicKey {
+    /// Convert from `_MLDSA87.PublicKey`.
+    public init(_ key: _MLDSA87.PublicKey) throws {
+        try self.init(rawRepresentation: key.rawRepresentation)
+    }
+}
+
+/// Maps the shared BoringSSL wrapper's errors to `CryptoKitError`, as the rest of CryptoExtras does.
+@available(macOS 10.15, iOS 13, watchOS 6, tvOS 13, macCatalyst 13, visionOS 1.0, *)
+private func mappingWrapperErrors<T>(_ body: () throws -> T) throws -> T {
+    do {
+        return try body()
+    } catch CryptoBoringWrapperError.incorrectKeySize {
+        throw CryptoKitError.incorrectKeySize
+    } catch CryptoBoringWrapperError.underlyingCoreCryptoError(let errorCode) {
+        throw CryptoKitError.underlyingCoreCryptoError(error: errorCode)
+    }
+}

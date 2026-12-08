@@ -159,7 +159,8 @@ let package = Package(
                 .product(name: "SwiftASN1", package: "swift-asn1"),
             ],
             exclude: privacyManifestExclude + [
-                "CMakeLists.txt"
+                "CMakeLists.txt",
+                "MLDSA/MLDSA_extras.swift.gyb",
             ],
             resources: privacyManifestResource,
             swiftSettings: swiftSettings
@@ -177,7 +178,8 @@ let package = Package(
                 "CCryptoBoringSSL",
             ],
             exclude: privacyManifestExclude + [
-                "CMakeLists.txt"
+                "CMakeLists.txt",
+                "MLDSA/BoringSSLMLDSA.swift.gyb",
             ],
             resources: privacyManifestResource,
             swiftSettings: swiftSettings
@@ -207,6 +209,8 @@ let package = Package(
                 .copy("OPRFs/OPRFVectors/OPRFVectors-VOPRFDraft8.json"),
                 .copy("OPRFs/OPRFVectors/OPRFVectors-VOPRFDraft19.json"),
                 .copy("OPRFs/OPRFVectors/OPRFVectors-edgecases.json"),
+                .copy("MLDSA/MLDSA65_KeyGen_KAT.json"),
+                .copy("MLDSA/MLDSA87_KeyGen_KAT.json"),
             ],
             swiftSettings: swiftSettings
         ),

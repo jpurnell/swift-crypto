@@ -130,7 +130,7 @@ package final class BoringSSLMLKEM768PrivateKey {
             : Array(encapsulated)
         let rc: CInt = bytes.withUnsafeBytes { encapsulatedPtr in
             CCryptoBoringSSL_MLKEM768_decap(
-                sharedSecret.baseAddress?.assumingMemoryBound(to: UInt8.self),
+                sharedSecret.baseAddress,
                 encapsulatedPtr.baseAddress,
                 encapsulatedPtr.count,
                 &self.key
@@ -307,7 +307,7 @@ package final class BoringSSLMLKEM1024PrivateKey {
             : Array(encapsulated)
         let rc: CInt = bytes.withUnsafeBytes { encapsulatedPtr in
             CCryptoBoringSSL_MLKEM1024_decap(
-                sharedSecret.baseAddress?.assumingMemoryBound(to: UInt8.self),
+                sharedSecret.baseAddress,
                 encapsulatedPtr.baseAddress,
                 encapsulatedPtr.count,
                 &self.key

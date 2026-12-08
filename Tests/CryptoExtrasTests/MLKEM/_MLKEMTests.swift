@@ -30,6 +30,21 @@ final class _MLKEMTests: XCTestCase {
         let pk: String
     }
 
+    /// Wycheproof `mlkem_test_schema.json` shape: decapsulation from a seed, with the expected secret.
+    private struct WycheproofGroup: Codable {
+        let parameterSet: String
+        let tests: [Case]
+
+        struct Case: Codable {
+            let tcId: Int
+            let seed: String
+            let ek: String?
+            let c: String
+            let K: String
+            let result: String
+        }
+    }
+
     private func vectors(_ name: String) throws -> [KeyGenVector] {
         let url = try XCTUnwrap(Bundle.module.url(forResource: name, withExtension: "json"))
         return try JSONDecoder().decode([KeyGenVector].self, from: Data(contentsOf: url))
@@ -125,6 +140,73 @@ final class _MLKEMTests: XCTestCase {
                 return XCTFail("expected CryptoKitError.incorrectParameterSize, got \(error)")
             }
         }
+    }
+
+    // Wycheproof decapsulation vectors (FIPS 203 known answers, implicit-rejection cases, and
+    // wrong-length seeds and ciphertexts). They start from the seed, so they need no fixed-entropy
+    // encapsulation, which BoringSSL does not offer.
+    func testMLKEM768WycheproofDecapsulation() throws {
+        guard #available(macOS 14.0, iOS 17.0, watchOS 10.0, tvOS 17.0, macCatalyst 17.0, visionOS 1.0, *) else {
+            throw XCTSkip("_MLKEM needs the KEM types: macOS 14+, iOS 17+, watchOS 10+, tvOS 17+")
+        }
+        var valid = 0
+        var invalid = 0
+        try wycheproofTest(jsonName: "mlkem_768_test") { (group: WycheproofGroup) in
+            XCTAssertEqual(group.parameterSet, "ML-KEM-768")
+            for test in group.tests {
+                let seed = try Data(hexString: test.seed)
+                let ciphertext = try Data(hexString: test.c)
+                if test.result == "valid" {
+                    let key = try _MLKEM768.PrivateKey(seedRepresentation: seed)
+                    if let ek = test.ek {
+                        XCTAssertEqual(key.publicKey.rawRepresentation, try Data(hexString: ek), "tcId \(test.tcId)")
+                    }
+                    let expected = SymmetricKey(data: try Data(hexString: test.K))
+                    XCTAssertEqual(try key.decapsulate(ciphertext), expected, "tcId \(test.tcId)")
+                    valid += 1
+                } else {
+                    XCTAssertThrowsError(
+                        try _MLKEM768.PrivateKey(seedRepresentation: seed).decapsulate(ciphertext),
+                        "tcId \(test.tcId)"
+                    )
+                    invalid += 1
+                }
+            }
+        }
+        XCTAssertEqual(valid, 161)
+        XCTAssertEqual(invalid, 40)
+    }
+
+    func testMLKEM1024WycheproofDecapsulation() throws {
+        guard #available(macOS 14.0, iOS 17.0, watchOS 10.0, tvOS 17.0, macCatalyst 17.0, visionOS 1.0, *) else {
+            throw XCTSkip("_MLKEM needs the KEM types: macOS 14+, iOS 17+, watchOS 10+, tvOS 17+")
+        }
+        var valid = 0
+        var invalid = 0
+        try wycheproofTest(jsonName: "mlkem_1024_test") { (group: WycheproofGroup) in
+            XCTAssertEqual(group.parameterSet, "ML-KEM-1024")
+            for test in group.tests {
+                let seed = try Data(hexString: test.seed)
+                let ciphertext = try Data(hexString: test.c)
+                if test.result == "valid" {
+                    let key = try _MLKEM1024.PrivateKey(seedRepresentation: seed)
+                    if let ek = test.ek {
+                        XCTAssertEqual(key.publicKey.rawRepresentation, try Data(hexString: ek), "tcId \(test.tcId)")
+                    }
+                    let expected = SymmetricKey(data: try Data(hexString: test.K))
+                    XCTAssertEqual(try key.decapsulate(ciphertext), expected, "tcId \(test.tcId)")
+                    valid += 1
+                } else {
+                    XCTAssertThrowsError(
+                        try _MLKEM1024.PrivateKey(seedRepresentation: seed).decapsulate(ciphertext),
+                        "tcId \(test.tcId)"
+                    )
+                    invalid += 1
+                }
+            }
+        }
+        XCTAssertEqual(valid, 162)
+        XCTAssertEqual(invalid, 40)
     }
 
     #if !canImport(Darwin) || canImport(CryptoKit, _version: 324.0.4)

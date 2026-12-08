@@ -18,6 +18,7 @@ add_library(CryptoBoringWrapper STATIC
   "EC/EllipticCurve.swift"
   "EC/EllipticCurvePoint.swift"
   "MLDSA/BoringSSLMLDSA.swift"
+  "MLKEM/BoringSSLMLKEM.swift"
   "Util/ArbitraryPrecisionInteger.swift"
   "Util/Data+Span.swift"
   "Util/FiniteFieldArithmeticContext.swift"

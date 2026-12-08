@@ -161,6 +161,7 @@ let package = Package(
             exclude: privacyManifestExclude + [
                 "CMakeLists.txt",
                 "MLDSA/MLDSA_extras.swift.gyb",
+                "MLKEM/MLKEM_extras.swift.gyb",
             ],
             resources: privacyManifestResource,
             swiftSettings: swiftSettings
@@ -180,6 +181,7 @@ let package = Package(
             exclude: privacyManifestExclude + [
                 "CMakeLists.txt",
                 "MLDSA/BoringSSLMLDSA.swift.gyb",
+                "MLKEM/BoringSSLMLKEM.swift.gyb",
             ],
             resources: privacyManifestResource,
             swiftSettings: swiftSettings
@@ -211,6 +213,8 @@ let package = Package(
                 .copy("OPRFs/OPRFVectors/OPRFVectors-edgecases.json"),
                 .copy("MLDSA/MLDSA65_KeyGen_KAT.json"),
                 .copy("MLDSA/MLDSA87_KeyGen_KAT.json"),
+                .copy("MLKEM/MLKEM768_BSSLKAT.json"),
+                .copy("MLKEM/MLKEM1024_BSSLKAT.json"),
             ],
             swiftSettings: swiftSettings
         ),
